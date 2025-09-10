@@ -245,6 +245,9 @@ public class OrchestrationCacheService : IOrchestrationCacheService
             {
                 // TTL is controlled by Hazelcast map configuration (2 hours)
                 await _cacheService.SetAsync(_mapName, cacheKey, cacheValue);
+
+                // Log simple success message for orchestration data (only map and key)
+                _logger.LogInformationWithCorrelation("Saved data to cache. MapName: {MapName}, Key: {Key}", _mapName, cacheKey);
                 _logger.LogDebugWithCorrelation("Successfully stored cache entry. Key: {CacheKey}", cacheKey);
                 return; // Success
             }

@@ -337,6 +337,8 @@ public class ProcessorHealthMonitor : BackgroundService, IProcessorHealthMonitor
                 // TTL is controlled by Hazelcast map configuration (30 seconds)
                 await _cacheService.SetAsync(_config.MapName, cacheKey, cacheValue);
 
+                // Log simple success message for health entries (only map and key)
+                _logger.LogInformationWithCorrelation("Saved data to cache. MapName: {MapName}, Key: {Key}", _config.MapName, cacheKey);
                 _logger.LogDebugWithCorrelation("Successfully stored health entry for key {CacheKey} from pod {PodId}", cacheKey, _config.PodId);
                 return; // Success
             }

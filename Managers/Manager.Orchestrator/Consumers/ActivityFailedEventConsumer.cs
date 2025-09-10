@@ -294,15 +294,20 @@ public class ActivityFailedEventConsumer : IConsumer<ActivityFailedEvent>
             var sourceMapName = _processorActivityMapName;
             var sourceKey = _rawCacheService.GetProcessorCacheKey(activityEvent.ProcessorId, activityEvent.OrchestratedFlowEntityId, activityEvent.CorrelationId, activityEvent.ExecutionId, activityEvent.StepId, activityEvent.PublishId);
 
-            // Destination cache location
+            // Destination cache location (generate new publishId for failed activity retry)
+            var destinationPublishId = Guid.NewGuid();
             var destinationMapName = _processorActivityMapName;
-            var destinationKey = _rawCacheService.GetProcessorCacheKey(destinationProcessorId, activityEvent.OrchestratedFlowEntityId, activityEvent.CorrelationId, activityEvent.ExecutionId, nextStepId, Guid.NewGuid());
+            var destinationKey = _rawCacheService.GetProcessorCacheKey(destinationProcessorId, activityEvent.OrchestratedFlowEntityId, activityEvent.CorrelationId, activityEvent.ExecutionId, nextStepId, destinationPublishId);
 
             // Copy data from source to destination
             var sourceData = await _rawCacheService.GetAsync(sourceMapName, sourceKey);
             if (!string.IsNullOrEmpty(sourceData))
             {
                 await _rawCacheService.SetAsync(destinationMapName, destinationKey, sourceData);
+
+                // Log enriched success message with all the givens
+                _logger.LogInformationWithCorrelation("Saved data to cache. MapName: {MapName}, Key: {Key}, ExecutionId: {ExecutionId}, StepId: {StepId}, OrchestratedFlowId: {OrchestratedFlowId}, ProcessorId: {ProcessorId}, PublishId: {PublishId}, DataLength: {DataLength}",
+                    destinationMapName, destinationKey, activityEvent.ExecutionId, nextStepId, activityEvent.OrchestratedFlowEntityId, destinationProcessorId, destinationPublishId, sourceData.Length);
 
                 _logger.LogDebugWithCorrelation("Copied cache processor data after failure. Source: {SourceMapName}:{SourceKey} -> Destination: {DestinationMapName}:{DestinationKey}",
                     sourceMapName, sourceKey, destinationMapName, destinationKey);

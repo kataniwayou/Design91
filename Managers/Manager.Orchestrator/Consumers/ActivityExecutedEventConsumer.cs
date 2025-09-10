@@ -324,6 +324,10 @@ public class ActivityExecutedEventConsumer : IConsumer<ActivityExecutedEvent>
             {
                 await _rawCacheService.SetAsync(destinationMapName, destinationKey, sourceData);
 
+                // Log enriched success message with all the givens
+                _logger.LogInformationWithCorrelation("Saved data to cache. MapName: {MapName}, Key: {Key}, ExecutionId: {ExecutionId}, StepId: {StepId}, OrchestratedFlowId: {OrchestratedFlowId}, ProcessorId: {ProcessorId}, PublishId: {PublishId}, DataLength: {DataLength}",
+                    destinationMapName, destinationKey, activityEvent.ExecutionId, nextStepId, activityEvent.OrchestratedFlowEntityId, destinationProcessorId, publishId, sourceData.Length);
+
                 _logger.LogDebugWithCorrelation("Copied cache processor data. Source: {SourceMapName}:{SourceKey} -> Destination: {DestinationMapName}:{DestinationKey}",
                     sourceMapName, sourceKey, destinationMapName, destinationKey);
             }

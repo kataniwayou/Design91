@@ -41,15 +41,6 @@
             Hazelcast-specific cache service implementation
             </summary>
         </member>
-        <member name="M:Shared.Services.CacheService.ParseCacheKey(System.String)">
-            <summary>
-            Parses a cache key to extract its components for structured logging
-            Supports both old format: {orchestratedFlowId}:{correlationId}:{executionId}:{stepId}:{publishId}
-            and new format: {processorId}:{orchestratedFlowId}:{correlationId}:{executionId}:{stepId}:{publishId}
-            </summary>
-            <param name="cacheKey">The cache key to parse</param>
-            <returns>Tuple containing processorId, orchestratedFlowId, correlationId, executionId, stepId, and publishId</returns>
-        </member>
         <member name="T:Shared.Services.HttpClientConfiguration">
             <summary>
             Configuration options for HTTP client resilience patterns

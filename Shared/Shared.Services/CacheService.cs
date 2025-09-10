@@ -40,9 +40,8 @@ public class CacheService : ICacheService
 
         try
         {
-            var (processorId, orchestratedFlowId, correlationId, executionId, stepId, publishId) = ParseCacheKey(key);
-            _logger.LogDebugWithCorrelation("Starting cache GET operation. MapName: {MapName}, Key: {Key}, ExecutionId: {ExecutionId}, StepId: {StepId}, OrchestratedFlowId: {OrchestratedFlowId}, ProcessorId: {ProcessorId}, PublishId: {PublishId}",
-                mapName, key, executionId, stepId, orchestratedFlowId, processorId, publishId);
+            _logger.LogDebugWithCorrelation("Starting cache GET operation. MapName: {MapName}, Key: {Key}",
+                mapName, key);
 
             var client = await GetClientAsync();
             if (client == null)
@@ -63,8 +62,8 @@ public class CacheService : ICacheService
             activity?.SetTag("cache.hit", result != null);
             activity?.SetTag("cache.operation_duration_ms", stopwatch.ElapsedMilliseconds);
 
-            _logger.LogInformationWithCorrelation("Cache GET operation completed. MapName: {MapName}, Key: {Key}, ExecutionId: {ExecutionId}, StepId: {StepId}, ProcessorId: {ProcessorId}, Found: {Found}, Duration: {Duration}ms, ResultLength: {ResultLength}",
-                mapName, key, executionId, stepId, processorId, result != null, stopwatch.ElapsedMilliseconds, result?.Length ?? 0);
+            _logger.LogInformationWithCorrelation("Cache GET operation completed. MapName: {MapName}, Key: {Key}, Found: {Found}, Duration: {Duration}ms, ResultLength: {ResultLength}",
+                mapName, key, result != null, stopwatch.ElapsedMilliseconds, result?.Length ?? 0);
 
             return result;
         }
@@ -74,9 +73,8 @@ public class CacheService : ICacheService
             activity?.SetStatus(System.Diagnostics.ActivityStatusCode.Error, ex.Message);
             activity?.SetTag("cache.operation_duration_ms", stopwatch.ElapsedMilliseconds);
 
-            var (processorId, orchestratedFlowId, correlationId, executionId, stepId, publishId) = ParseCacheKey(key);
-            _logger.LogErrorWithCorrelation(ex, "Failed to retrieve data from cache. MapName: {MapName}, Key: {Key}, ExecutionId: {ExecutionId}, StepId: {StepId}, ProcessorId: {ProcessorId}, PublishId: {PublishId}, Duration: {Duration}ms, ExceptionType: {ExceptionType}",
-                mapName, key, executionId, stepId, processorId, publishId, stopwatch.ElapsedMilliseconds, ex.GetType().Name);
+            _logger.LogErrorWithCorrelation(ex, "Failed to retrieve data from cache. MapName: {MapName}, Key: {Key}, Duration: {Duration}ms, ExceptionType: {ExceptionType}",
+                mapName, key, stopwatch.ElapsedMilliseconds, ex.GetType().Name);
             throw;
         }
     }
@@ -90,8 +88,6 @@ public class CacheService : ICacheService
 
         try
         {
-            var (processorId, orchestratedFlowId, correlationId, executionId, stepId, publishId) = ParseCacheKey(key);
-
             var client = await GetClientAsync();
             if (client == null)
             {
@@ -101,8 +97,7 @@ public class CacheService : ICacheService
             var map = await client.GetMapAsync<string, string>(mapName);
             await map.SetAsync(key, value);
 
-            _logger.LogInformationWithCorrelation("Saved data to cache. MapName: {MapName}, Key: {Key}, ExecutionId: {ExecutionId}, StepId: {StepId}, OrchestratedFlowId: {OrchestratedFlowId}, ProcessorId: {ProcessorId}, PublishId: {PublishId}, DataLength: {DataLength}",
-                mapName, key, executionId, stepId, orchestratedFlowId, processorId, publishId, value.Length);
+            // Success logging is now handled by callers to provide appropriate context
         }
         catch (Exception ex)
         {
@@ -123,8 +118,6 @@ public class CacheService : ICacheService
 
         try
         {
-            var (processorId, orchestratedFlowId, correlationId, executionId, stepId, publishId) = ParseCacheKey(key);
-
             var client = await GetClientAsync();
             if (client == null)
             {
@@ -134,8 +127,7 @@ public class CacheService : ICacheService
             var map = await client.GetMapAsync<string, string>(mapName);
             await map.SetAsync(key, value, ttl);
 
-            _logger.LogInformationWithCorrelation("Saved data to cache with TTL. MapName: {MapName}, Key: {Key}, ExecutionId: {ExecutionId}, StepId: {StepId}, ProcessorId: {ProcessorId}, PublishId: {PublishId}, TTL: {TTL}s, DataLength: {DataLength}",
-                mapName, key, executionId, stepId, processorId, publishId, ttl.TotalSeconds, value.Length);
+            // Success logging is now handled by callers to provide appropriate context
         }
         catch (Exception ex)
         {
@@ -275,50 +267,7 @@ public class CacheService : ICacheService
         return $"{processorId}:{orchestratedFlowEntityId}:{correlationId}:{executionId}:{stepId}:{publishId}";
     }
 
-    /// <summary>
-    /// Parses a cache key to extract its components for structured logging
-    /// Supports both old format: {orchestratedFlowId}:{correlationId}:{executionId}:{stepId}:{publishId}
-    /// and new format: {processorId}:{orchestratedFlowId}:{correlationId}:{executionId}:{stepId}:{publishId}
-    /// </summary>
-    /// <param name="cacheKey">The cache key to parse</param>
-    /// <returns>Tuple containing processorId, orchestratedFlowId, correlationId, executionId, stepId, and publishId</returns>
-    private (Guid processorId, Guid orchestratedFlowId, Guid correlationId, Guid executionId, Guid stepId, Guid publishId) ParseCacheKey(string cacheKey)
-    {
-        try
-        {
-            var parts = cacheKey.Split(':');
 
-            // New format with processorId prefix: {processorId}:{orchestratedFlowId}:{correlationId}:{executionId}:{stepId}:{publishId}
-            if (parts.Length >= 6)
-            {
-                var processorId = Guid.TryParse(parts[0], out var pId) ? pId : Guid.Empty;
-                var orchestratedFlowId = Guid.TryParse(parts[1], out var flowId) ? flowId : Guid.Empty;
-                var correlationId = Guid.TryParse(parts[2], out var cId) ? cId : Guid.Empty;
-                var executionId = Guid.TryParse(parts[3], out var eId) ? eId : Guid.Empty;
-                var stepId = Guid.TryParse(parts[4], out var sId) ? sId : Guid.Empty;
-                var publishId = Guid.TryParse(parts[5], out var pubId) ? pubId : Guid.Empty;
-
-                return (processorId, orchestratedFlowId, correlationId, executionId, stepId, publishId);
-            }
-            // Legacy format without processorId: {orchestratedFlowId}:{correlationId}:{executionId}:{stepId}:{publishId}
-            else if (parts.Length >= 5)
-            {
-                var orchestratedFlowId = Guid.TryParse(parts[0], out var flowId) ? flowId : Guid.Empty;
-                var correlationId = Guid.TryParse(parts[1], out var cId) ? cId : Guid.Empty;
-                var executionId = Guid.TryParse(parts[2], out var eId) ? eId : Guid.Empty;
-                var stepId = Guid.TryParse(parts[3], out var sId) ? sId : Guid.Empty;
-                var publishId = Guid.TryParse(parts[4], out var pubId) ? pubId : Guid.Empty;
-
-                return (Guid.Empty, orchestratedFlowId, correlationId, executionId, stepId, publishId);
-            }
-        }
-        catch
-        {
-            // If parsing fails, return empty GUIDs
-        }
-
-        return (Guid.Empty, Guid.Empty, Guid.Empty, Guid.Empty, Guid.Empty, Guid.Empty);
-    }
 
     public async Task<string?> PutIfAbsentAsync(string mapName, string key, string value)
     {

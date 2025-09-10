@@ -865,6 +865,10 @@ public class ProcessorService : IProcessorService
 
         await _cacheService.SetAsync(mapName, key, data);
 
+        // Log enriched success message with all the givens
+        _logger.LogInformationWithCorrelation("Saved data to cache. MapName: {MapName}, Key: {Key}, ExecutionId: {ExecutionId}, StepId: {StepId}, OrchestratedFlowId: {OrchestratedFlowId}, ProcessorId: {ProcessorId}, PublishId: {PublishId}, DataLength: {DataLength}",
+            mapName, key, executionId, stepId, orchestratedFlowEntityId, _processorId, publishId, data.Length);
+
         _logger.LogDebugWithCorrelation("Successfully saved cached data. MapName: {MapName}, ExecutionId: {ExecutionId}",
             mapName, executionId);
     }
